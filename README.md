@@ -1,155 +1,112 @@
+# ⚙️ gc: A C++17 to WebAssembly Compiler
 
------
+![C++](https://img.shields.io/badge/C++-17-blue.svg?style=for-the-badge&logo=c%2B%2B)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-Target-654FF0.svg?style=for-the-badge&logo=webassembly)
+![Docker](https://img.shields.io/badge/Docker-Build-2496ED.svg?style=for-the-badge&logo=docker)
 
-# Compilador [gc]
+A single-threaded, highly modular compiler built from scratch in **C++17**. This project translates high-level source code into **WebAssembly Text Format (`.wat`)** and automatically assembles it into an executable binary (`.wasm`) if the appropriate toolchain is present.
 
-Este repositorio contiene el código fuente de un compilador simple, single-threaded desarrollado en C++17. El proyecto traduce código fuente de alto nivel a **WebAssembly Text Format (`.wat`)** y, si las herramientas están disponibles, ensambla automáticamente el binario ejecutable (`.wasm`).
+![Compiler Demo](docs/demo.gif)
 
-El proyecto utiliza **Docker** para garantizar un entorno de compilación consistente y evitar problemas de dependencias.
+---
 
-![Demo del Compilador](docs/demo.gif)
+## 🏗️ Compiler Architecture
 
------
+The project implements a full compilation pipeline, strictly separating concerns across different modules:
 
-## Características ✨
+* **Lexical Analyzer (`src/lexical-analyzer`):** Custom state-machine implementation for tokenizing raw source code, handling string literals, numeric constants, and reserved words.
+* **Syntax Analyzer (`src/syntax-analyzer`):** Integrates standard parser generation (`yacc.y`) to validate grammar and build the syntactic structure.
+* **Semantic Analyzer (`src/semantic-analyzer`):** Extensive validation layer featuring specific checkers for Types, Variables, Functions, Return statements, and Lambdas.
+* **Code Generator (`src/code-generator`):** Transforms the validated AST into an Intermediate Representation (Triples) before mapping it down to WebAssembly (WAT) segments, globals, and instruction blocks.
+* **Test Suite (`tests/`):** Robust test coverage including unit tests, integration tests for each compilation phase, and a runtime environment tester.
 
-* **C++ Moderno:** Construido usando características de C++17, incluyendo `<filesystem>` para gestión de rutas multiplataforma.
-* **Target WebAssembly:** Genera código intermedio `.wat` legible por humanos.
-* **Ensamblado Automático:** El compilador detecta si `wat2wasm` (del kit WABT) está instalado en el entorno y genera el binario `.wasm` automáticamente.
-* **CLI Flexible:** Una interfaz de línea de comandos robusta para una operación sencilla (flags `-i`, `-o`, etc).
-* **Entorno de Ejecución:** Incluye un entorno anfitrión simple en HTML/JS para ejecutar y visualizar el resultado en un navegador.
+---
 
------
+## ✨ Key Features
 
-## Requisitos Previos 📋
+* **Modern C++ Design:** Leverages C++17 features, including `<filesystem>` for cross-platform path management and smart pointers for memory safety.
+* **WebAssembly Target:** Compiles directly to intermediate `.wat` code, maintaining human-readability for debugging.
+* **Automatic Assembly:** Detects the presence of `wat2wasm` (from the WABT toolkit) in the host environment to seamlessly generate the final `.wasm` binary.
+* **Flexible CLI:** Robust command-line interface supporting custom input/output routing, verbose logging, and state reporting.
+* **Web Runtime:** Includes a lightweight HTML/JS host environment to execute and visualize the compiled WebAssembly output directly in a browser.
 
-1.  **Docker:** Es el único requisito obligatorio para compilar el proyecto.
-2.  **WABT (Opcional):** Si deseas que el compilador genere automáticamente el archivo `.wasm` final:
-    * Si ejecutas el binario **localmente** (fuera de Docker), debes instalar WABT en tu sistema (`sudo pacman -S wabt` o equivalente).
-    * Si deseas que se genere **durante el build** de Docker, asegúrate de que tu `Dockerfile` instale `wabt`.
+---
 
------
+## 🚀 Build Instructions (Docker)
 
-## Crear la Imagen de Docker
+To ensure a consistent build environment and avoid dependency conflicts, this project is built using **Docker** and **CMake**.
 
-El proyecto está configurado para ser compilado usando una imagen de Docker.
-
-Parado en el directorio raíz del proyecto (donde está el `Dockerfile`), ejecutá:
-
+### 1. Build the Docker Image
+From the root of the repository (where the `Dockerfile` is located), run:
 ```bash
-docker build -t <nombre-imagen> .
+docker build -t gc-build-env .
 ```
 
------
+### 2. Compile the Project
+Run the appropriate command for your OS to mount the local directory and compile the binaries (`gc` and `gc_tests`) into a new `./bin` folder.
 
-## Compilación 🛠️
-
-Todo el proceso de compilación se maneja a través de Docker. Ejecuta el comando correspondiente a tu sistema operativo en la raíz del proyecto:
-
-#### Para Linux:
-
+**Linux / macOS:**
 ```bash
-sudo docker run --rm \
+docker run --rm \
   -v "$(pwd)":/generic_compiler \
-  -w /generic_compiler <nombre-imagen> \
-  bash -c "
-    set -e &&
-    mkdir -p /tmp/build &&
-    cd /tmp/build &&
-    cmake /generic_compiler &&
-    make &&
-    mkdir -p /generic_compiler/bin &&
-    cp gc /generic_compiler/bin/ &&
-    cp gc_tests /generic_compiler/bin/
-  "
+  -w /generic_compiler gc-build-env \
+  bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc /generic_compiler/bin/ && cp gc_tests /generic_compiler/bin/"
 ```
-#### Para Windows (PowerShell):
 
-En PowerShell se usa `${PWD}` para el directorio actual y el acento grave (backtick) `` ` `` para los saltos de línea.
-
+**Windows (PowerShell):**
 ```powershell
-docker run --rm -v "${PWD}:/generic_compiler" <nombre-imagen> bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
+docker run --rm -v "${PWD}:/generic_compiler" gc-build-env bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
 ```
 
-#### Para Windows (Command Prompt / CMD):
+---
 
-En CMD se usa `%cd%` para el directorio actual y el acento circunflejo `^` para los saltos de línea.
+## 💻 Usage
 
-```cmd
-docker run --rm -v "%cd%":/generic_compiler <nombre-imagen> bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
-```
+Once compiled, the executable binaries will be available in the `./bin` directory.
 
-Este comando dejará los ejecutables `gc` y `gc_tests` en una nueva carpeta `bin/` en la raíz de tu proyecto.
+### Running the Compiler (`gc`)
 
------
-
-## Uso ▶️
-
-Una vez compilado, encontrarás los binarios en la carpeta `./bin`.
-
-### Ejecutar el Compilador (`gc`)
-
-El compilador ahora utiliza flags explícitos para configurar la entrada y salida. Al ejecutarlo, intentará generar el archivo `.wat` y buscará `wat2wasm` para crear el `.wasm`.
-
-**Sintaxis:**
-
+**Syntax:**
 ```bash
-./bin/gc -i <entrada> [opciones]
+./bin/gc -i <input_file> [options]
 ```
 
-**Opciones Disponibles:**
-
-| Flag | Opción Completa | Descripción |
+**CLI Options:**
+| Flag | Full Name | Description |
 | :--- | :--- | :--- |
-| `-i` | `--input` | **(Opcional)** Ruta al archivo de código fuente. |
-| `-o` | `--output` | Ruta para el archivo de salida (base). Por defecto es el nombre de entrada `.wat`. |
-| `-r` | `--report` | Ruta para guardar el log de compilación (Tokens, AST, Símbolos). |
-| `-v` | `--verbose` | Activa la salida detallada en consola y habilita el reporte. |
-| `-h` | `--help` | Muestra la ayuda. |
+| `-i` | `--input` | **(Optional)** Path to the source code file. |
+| `-o` | `--output` | Base output path. Defaults to the input filename with a `.wat` extension. |
+| `-r` | `--report` | Path to save the compilation log (Tokens, AST, Symbol Table). |
+| `-v` | `--verbose` | Enables detailed console output and triggers the compilation report. |
+| `-h` | `--help` | Displays help information. |
 
-**Ejemplos:**
-
+**Examples:**
 ```bash
-# 1. Compilación básica (Genera .wat y .wasm en examples/)
+# Basic compilation (Generates .wat and .wasm in the examples/ folder)
 ./bin/gc examples/program002.txt
 
-# 2. Especificando salida y generando reporte de compilación
-./bin/gc -i examples/program002.txt -o outputs/mi_programa.wat -r outputs/debug.log -v
+# Specify output location and generate a detailed compilation report
+./bin/gc -i examples/program002.txt -o outputs/my_program.wat -r outputs/debug.log -v
 ```
+> **Note:** If you see the warning `[Warning] Local 'wat2wasm' not found`, it means the `.wat` file was successfully generated, but the system lacks the tool to assemble it. Install **WABT** (WebAssembly Binary Toolkit) locally to resolve this.
 
-> **Nota:** Si ves el aviso `[Warning] Local 'wat2wasm' not found`, significa que el compilador generó el código `.wat` correctamente, pero no encontró la herramienta para convertirlo a binario en tu sistema. Instala **WABT** para solucionar esto.
+### Running the Test Suite (`gc_tests`)
 
-### Ejecutar los Tests (`gc_tests`)
-
-Para verificar la integridad y el correcto funcionamiento de los componentes del compilador.
-
-**Sintaxis:**
-
+To verify the integrity of the compiler components:
 ```bash
-./bin/gc_tests --input=<ruta_proyecto> [--verbose=<directorio_logs>]
-```
-
-**Ejemplo:**
-
-```bash
-# Ejecutar todos los tests y generar los logs de salida en la carpeta 'outputs'
 ./bin/gc_tests --input=. --verbose=outputs
 ```
 
------
+---
 
-## Ejecución en Navegador (Runtime) 🚀
+## 🌐 Browser Runtime
 
-El proyecto incluye un entorno web para ejecutar tus archivos `.wasm` compilados.
+The repository includes a web environment to execute your compiled `.wasm` files.
 
-1.  **Inicia un servidor web local** desde la raíz del proyecto:
-
-    ```bash
-    python3 -m http.server
-    ```
-
-2.  **Abre tu navegador** e ingresa a la URL del runtime pasando tu archivo como parámetro:
-
-    `http://localhost:8000/runtime/index.html?file=../outputs/program001.wasm`
-
-    *(Asegúrate de que la ruta relativa en `file=` apunte a donde generaste tu archivo wasm).*
+1. **Start a local web server** from the project root:
+   ```bash
+   python3 -m http.server
+   ```
+2. **Open your browser** and navigate to the runtime URL, passing your compiled file as a parameter:
+   `http://localhost:8000/runtime/index.html?file=../outputs/program001.wasm`
+   *(Ensure the relative path in `file=` points to your generated `.wasm` location).*
