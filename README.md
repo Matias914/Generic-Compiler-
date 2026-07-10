@@ -1,155 +1,112 @@
+# Compilador [gc] — Entrega TP3 & TP4 (Final)
 
------
-
-# Compilador [gc]
-
-Este repositorio contiene el código fuente de un compilador simple, single-threaded desarrollado en C++17. El proyecto traduce código fuente de alto nivel a **WebAssembly Text Format (`.wat`)** y, si las herramientas están disponibles, ensambla automáticamente el binario ejecutable (`.wasm`).
-
-El proyecto utiliza **Docker** para garantizar un entorno de compilación consistente y evitar problemas de dependencias.
+> 📢 **Nota de la Entrega:** Esta rama contiene la entrega final y consolidada del compilador, correspondiente a la **Etapa 3 (Generación de Código Intermedio - Triplas)** y la **Etapa 4 (Generación de Código Objeto - WebAssembly Text Format)**. El sistema realiza el pipeline completo: desde el análisis léxico hasta la generación de archivos `.wat` y su posterior ensamblado automático a binarios `.wasm`.
 
 ![Demo del Compilador](docs/demo.gif)
 
------
+---
 
 ## Características ✨
 
 * **C++ Moderno:** Construido usando características de C++17, incluyendo `<filesystem>` para gestión de rutas multiplataforma.
-* **Target WebAssembly:** Genera código intermedio `.wat` legible por humanos.
-* **Ensamblado Automático:** El compilador detecta si `wat2wasm` (del kit WABT) está instalado en el entorno y genera el binario `.wasm` automáticamente.
-* **CLI Flexible:** Una interfaz de línea de comandos robusta para una operación sencilla (flags `-i`, `-o`, etc).
-* **Entorno de Ejecución:** Incluye un entorno anfitrión simple en HTML/JS para ejecutar y visualizar el resultado en un navegador.
+* **Código Intermedio (IR):** Optimización y representación basada en **Triplas** antes de la traducción final.
+* **Target WebAssembly:** Genera código intermedio `.wat` legible por humanos y totalmente estructurado.
+* **Ensamblado Automático:** El compilador detecta si `wat2wasm` (del kit WABT) está instalado en el entorno para empaquetar el binario `.wasm` de forma transparente.
+* **CLI Flexible:** Interfaz de línea de comandos robusta con flags específicos (`-i`, `-o`, `-r`, `-v`) para control de flujo y reportes.
+* **Entorno de Ejecución (Runtime):** Incluye un host web simple en HTML/JS para instanciar, ejecutar y visualizar los resultados del binario en cualquier navegador moderno.
 
------
+---
 
 ## Requisitos Previos 📋
 
-1.  **Docker:** Es el único requisito obligatorio para compilar el proyecto.
-2.  **WABT (Opcional):** Si deseas que el compilador genere automáticamente el archivo `.wasm` final:
-    * Si ejecutas el binario **localmente** (fuera de Docker), debes instalar WABT en tu sistema (`sudo pacman -S wabt` o equivalente).
-    * Si deseas que se genere **durante el build** de Docker, asegúrate de que tu `Dockerfile` instale `wabt`.
+1. **Docker:** Es el único requisito obligatorio para compilar el entorno de desarrollo y los binarios principales.
+2. **WABT (Opcional):** Para que el compilador emita el archivo binario `.wasm` fuera del contenedor de Docker, se requiere la herramienta nativa `wat2wasm` instalada en el sistema (`sudo pacman -S wabt`, `brew install wabt` o equivalente).
 
------
+---
 
 ## Crear la Imagen de Docker
 
-El proyecto está configurado para ser compilado usando una imagen de Docker.
+El proyecto utiliza Docker para garantizar un entorno de compilación unificado y limpio de dependencias de compiladores locales.
 
-Parado en el directorio raíz del proyecto (donde está el `Dockerfile`), ejecutá:
-
+Ejecuta el siguiente comando en la raíz del proyecto (donde está el `Dockerfile`):
 ```bash
-docker build -t <nombre-imagen> .
+docker build -t gc-build-env .
 ```
 
------
+---
 
-## Compilación 🛠️
+## Compilación 🛠
 
-Todo el proceso de compilación se maneja a través de Docker. Ejecuta el comando correspondiente a tu sistema operativo en la raíz del proyecto:
+Ejecuta el comando correspondiente a tu sistema operativo en la raíz del proyecto para compilar los ejecutables nativos (`gc` y `gc_tests`) dentro de la carpeta `./bin/`:
 
-#### Para Linux:
-
+#### Para Linux / macOS:
 ```bash
 sudo docker run --rm \
   -v "$(pwd)":/generic_compiler \
-  -w /generic_compiler <nombre-imagen> \
-  bash -c "
-    set -e &&
-    mkdir -p /tmp/build &&
-    cd /tmp/build &&
-    cmake /generic_compiler &&
-    make &&
-    mkdir -p /generic_compiler/bin &&
-    cp gc /generic_compiler/bin/ &&
-    cp gc_tests /generic_compiler/bin/
-  "
+  -w /generic_compiler gc-build-env \
+  bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc /generic_compiler/bin/ && cp gc_tests /generic_compiler/bin/"
 ```
+
 #### Para Windows (PowerShell):
-
-En PowerShell se usa `${PWD}` para el directorio actual y el acento grave (backtick) `` ` `` para los saltos de línea.
-
 ```powershell
-docker run --rm -v "${PWD}:/generic_compiler" <nombre-imagen> bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
+docker run --rm -v "${PWD}:/generic_compiler" gc-build-env bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
 ```
 
-#### Para Windows (Command Prompt / CMD):
-
-En CMD se usa `%cd%` para el directorio actual y el acento circunflejo `^` para los saltos de línea.
-
-```cmd
-docker run --rm -v "%cd%":/generic_compiler <nombre-imagen> bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
+#### Para Windows (Git Bash):
+```bash
+docker run --rm -v "/$(pwd):/generic_compiler" gc-build-env bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
 ```
 
-Este comando dejará los ejecutables `gc` y `gc_tests` en una nueva carpeta `bin/` en la raíz de tu proyecto.
+---
 
------
+## Uso ▶
 
-## Uso ▶️
+### 1. Ejecutar el Compilador (`gc`)
 
-Una vez compilado, encontrarás los binarios en la carpeta `./bin`.
-
-### Ejecutar el Compilador (`gc`)
-
-El compilador ahora utiliza flags explícitos para configurar la entrada y salida. Al ejecutarlo, intentará generar el archivo `.wat` y buscará `wat2wasm` para crear el `.wasm`.
+El compilador utiliza flags explícitos para configurar las entradas, salidas y reportes del backend de compilación.
 
 **Sintaxis:**
-
 ```bash
 ./bin/gc -i <entrada> [opciones]
 ```
 
 **Opciones Disponibles:**
-
 | Flag | Opción Completa | Descripción |
 | :--- | :--- | :--- |
-| `-i` | `--input` | **(Opcional)** Ruta al archivo de código fuente. |
-| `-o` | `--output` | Ruta para el archivo de salida (base). Por defecto es el nombre de entrada `.wat`. |
-| `-r` | `--report` | Ruta para guardar el log de compilación (Tokens, AST, Símbolos). |
-| `-v` | `--verbose` | Activa la salida detallada en consola y habilita el reporte. |
-| `-h` | `--help` | Muestra la ayuda. |
+| `-i` | `--input` | Ruta al archivo de código fuente de alto nivel. |
+| `-o` | `--output` | Ruta para el archivo de salida `.wat`. Por defecto usa el nombre de entrada. |
+| `-r` | `--report` | Ruta para guardar el log de estructura (Tokens, AST, Triplas, Tabla de Símbolos). |
+| `-v` | `--verbose` | Muestra la salida detallada de la traducción en la consola de comandos. |
+| `-h` | `--help` | Muestra el menú de ayuda. |
 
-**Ejemplos:**
-
+**Ejemplo completo para pruebas de la cátedra:**
 ```bash
-# 1. Compilación básica (Genera .wat y .wasm en examples/)
-./bin/gc examples/program002.txt
-
-# 2. Especificando salida y generando reporte de compilación
-./bin/gc -i examples/program002.txt -o outputs/mi_programa.wat -r outputs/debug.log -v
+# Compilación exhaustiva con generación de reporte interno de Triplas y AST
+mkdir -p outputs
+./bin/gc -i examples/program002.txt -o outputs/programa.wat -r outputs/reporte_etapas.log -v
 ```
 
-> **Nota:** Si ves el aviso `[Warning] Local 'wat2wasm' not found`, significa que el compilador generó el código `.wat` correctamente, pero no encontró la herramienta para convertirlo a binario en tu sistema. Instala **WABT** para solucionar esto.
+> ⚠️ **Nota:** Si la consola muestra el aviso `[Warning] Local 'wat2wasm' not found`, significa que el código de WebAssembly textual (`.wat`) se generó perfectamente, pero requieres instalar el toolkit **WABT** localmente para empaquetarlo a binario `.wasm`.
 
-### Ejecutar los Tests (`gc_tests`)
+### 2. Ejecutar la Suite de Tests (`gc_tests`)
 
-Para verificar la integridad y el correcto funcionamiento de los componentes del compilador.
-
-**Sintaxis:**
-
+Para correr las baterías de pruebas automatizadas que validan la correcta generación del set de instrucciones:
 ```bash
-./bin/gc_tests --input=<ruta_proyecto> [--verbose=<directorio_logs>]
-```
-
-**Ejemplo:**
-
-```bash
-# Ejecutar todos los tests y generar los logs de salida en la carpeta 'outputs'
 ./bin/gc_tests --input=. --verbose=outputs
 ```
 
------
+---
 
 ## Ejecución en Navegador (Runtime) 🚀
 
-El proyecto incluye un entorno web para ejecutar tus archivos `.wat` compilados.
+El repositorio incluye la infraestructura necesaria para instanciar el bytecode de WebAssembly generado por tu compilador.
 
-1.  **Inicia un servidor web local** desde la raíz del proyecto:
+1. **Inicia un servidor web local** en la raíz del proyecto para evitar bloqueos de CORS:
+   ```bash
+   python3 -m http.server 8000
+   ```
 
-    ```bash
-    python3 -m http.server
-    ```
+2. **Abre tu navegador** e ingresa a la interfaz gráfica pasando tu binario como parámetro en la Query String:
+   `http://localhost:8000/runtime/index.html?file=../outputs/programa.wasm`
 
-2.  **Abre tu navegador** e ingresa a la URL del runtime pasando tu archivo como parámetro:
-
-    `http://localhost:8000/runtime/index.html?file=../outputs/program001.wat`
-
-    *(Asegúrate de que la ruta relativa en `file=` apunte a donde generaste tu archivo wat).*
+   *(Verifica que la ruta relativa en el parámetro `file=` coincida con el directorio donde guardaste tu archivo `.wasm` compilado).*
