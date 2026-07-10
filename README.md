@@ -1,116 +1,78 @@
-# Compilador [gc]
+# Compilador [gc] — Entrega TP1 & TP2
 
-Este repositorio contiene el código fuente de un compilador simple, single-threaded desarrollado en C++. El proyecto utiliza Docker para garantizar un entorno de compilación y ejecución consistente.
+> 📢 **Nota de la Entrega:** Esta rama contiene el código fuente correspondiente a la **Etapa 1 (Analizador Léxico - TP1)** y **Etapa 2 (Analizador Sintáctico y Semántico - TP2)** para la materia Compiladores e Intérpretes. El sistema procesa el código fuente, construye las tablas de símbolos/literales, valida la sintaxis/semántica y genera los reportes de compilación correspondientes.
 
 ---
 
 ## Requisitos Previos 📋
 
-Para compilar y ejecutar este proyecto, el único requisito es tener **Docker** instalado y funcionando en tu sistema.
+Para compilar y ejecutar este proyecto de manera consistente y sin conflictos de dependencias, el único requisito es tener **Docker** instalado y ejecutándose en tu sistema.
 
 ---
 
 ## Crear la Imagen de Docker
 
-El proyecto está configurado para ser compilado usando una imagen de Docker. Podés usar una imagen personalizada basada en el `Dockerfile` del proyecto y construirla vos mismo.
+Antes de compilar, se debe construir la imagen de desarrollo utilizando el `Dockerfile` provisto en la raíz del proyecto.
 
-Parado en el directorio raíz del proyecto (donde está el `Dockerfile`), ejecutá:
+Ejecuta el siguiente comando en tu terminal:
 ```bash
-docker build -t <nombre-imagen> .
-````
+docker build -t gc-build-env .
+```
 
------
+---
 
-## Compilación 🛠️
+## Compilación 🛠
 
-Todo el proceso de compilación se maneja a través de Docker para evitar problemas de dependencias y asegurar la portabilidad.
+El proceso de construcción genera dos ejecutables principales: `gc` (el compilador/analizador) y `gc_tests` (la suite de pruebas). Ejecuta el comando correspondiente a tu entorno en la raíz del proyecto:
 
-Para compilar el proyecto, clona este repositorio, abre una terminal en el directorio raíz del proyecto y ejecuta el siguiente comando (usando el nombre de la imagen que corresponda):
-
-#### Para Linux:
-
+#### Para Linux / macOS:
 ```bash
 sudo docker run --rm \
   -v "$(pwd)":/generic_compiler \
-  -w /generic_compiler <nombre-imagen> \
-  bash -c "
-    set -e &&
-    mkdir -p /tmp/build &&
-    cd /tmp/build &&
-    cmake /generic_compiler &&
-    make &&
-    mkdir -p /generic_compiler/bin &&
-    cp gc /generic_compiler/bin/ &&
-    cp gc_tests /generic_compiler/bin/
-  "
+  -w /generic_compiler gc-build-env \
+  bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc /generic_compiler/bin/ && cp gc_tests /generic_compiler/bin/"
 ```
 
-#### Para Windows:
+#### Para Windows (PowerShell):
+```powershell
+docker run --rm -v "${PWD}:/generic_compiler" gc-build-env bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
+```
 
+#### Para Windows (Git Bash):
 ```bash
-sudo docker run --rm \                                                                                   
-  -v "$(pwd)":/generic_compiler <nombre-imagen> \
-  bash -c "  
-    set -e &&
-    mkdir -p /tmp/build &&
-    cd /tmp/build &&
-    cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler &&
-    make &&
-    mkdir -p /generic_compiler/bin &&
-    cp gc.exe /generic_compiler/bin/ &&
-    cp gc_tests.exe /generic_compiler/bin/
-  "
-
+docker run --rm -v "/$(pwd):/generic_compiler" gc-build-env bash -c "set -e && mkdir -p /tmp/build && cd /tmp/build && cmake -DCMAKE_TOOLCHAIN_FILE=/generic_compiler/windows-toolchain.cmake /generic_compiler && make && mkdir -p /generic_compiler/bin && cp gc.exe /generic_compiler/bin/ && cp gc_tests.exe /generic_compiler/bin/"
 ```
 
-Este comando compilará el proyecto completo y dejará los ejecutables `gc` y `gc_tests` en una nueva carpeta llamada `bin/` en la raíz del proyecto. Si son generados para Windows, tendrán la extensión `.exe`.
+Los ejecutables compilados se depositarán automáticamente en la carpeta `./bin/` en la raíz del proyecto.
 
------
+---
 
-## Uso ▶️
+## Uso y Verificación ▶
 
-Una vez compilado, puedes usar el compilador o ejecutar la suite de pruebas desde la carpeta `./bin`.
+### 1. Ejecutar el Analizador (`gc`)
 
-### Ejecutar el Compilador
-
-Para compilar un archivo de código fuente, utiliza el ejecutable `gc`.
+El ejecutable principal permite procesar un archivo de texto con código fuente. Para verificar las etapas de los TPs, se debe utilizar el flag `-v` para volcar los reportes del análisis léxico y sintáctico.
 
 **Sintaxis:**
-
 ```bash
 ./bin/gc <ruta_al_archivo_fuente> [-v <ruta_al_archivo_log>]
 ```
 
-  * `<ruta_al_archivo_fuente>`: la ruta al archivo de código que deseas compilar.
-  * `-v <ruta_al_archivo_log>`: activa el modo detallado y guarda un log del proceso de compilación en la ruta especificada. El mismo, muestra información de las tablas de símbolos y literales, además de, tokens y estructuras sintácticas.
+* **`-v <ruta>`**: Activa el modo detallado (*verbose*) y exporta el log del proceso. El archivo resultante incluirá los **Tokens identificados**, la **Tabla de Símbolos**, la **Tabla de Literales** y las **Estructuras Sintácticas** procesadas.
 
-**Ejemplos:**
-
+**Ejemplo de verificación:**
 ```bash
-# Compilar un archivo
-./bin/gc examples/program001.txt
-
-# Compilar un archivo y generar un log
-mkdir outputs
+# Crear directorio de salidas y ejecutar el análisis con reporte detallado
+mkdir -p outputs
 ./bin/gc examples/program001.txt -v outputs/compilation.log
 ```
 
-### Ejecutar los Tests
+### 2. Ejecutar la Suite de Tests (`gc_tests`)
 
-Para verificar la integridad y el correcto funcionamiento de los componentes del compilador, puedes ejecutar la suite de pruebas automatizadas.
-
-**Sintaxis:**
+Para asegurar que todos los componentes lógicos del lexer, el parser y los checkers semánticos pasen las pruebas automáticas unitarias y de integración de la cátedra:
 
 ```bash
-./bin/gc_tests --input=<ruta_proyecto> [--verbose=<directorio_logs>]
-```
-
-  * `--input=<ruta_proyecto>`: especifica el directorio raíz del proyecto. Es necesario para que los tests puedan encontrar sus archivos de datos. Generalmente se usa `.` para indicar el directorio actual.
-  * `--verbose=<directorio_logs>`: activa la generación de reportes en archivos de texto con los resultados de los tests. Los reportes se guardarán en el directorio especificado. **Se recomienda usar `--verbose=outputs`** para mantener los resultados organizados.
-
-**Ejemplo:**
-
-```bash
-# Ejecutar todos los tests y generar los logs de salida en la carpeta 'outputs'
+# Ejecuta los tests unitarios e integrados mapeando el proyecto actual
 ./bin/gc_tests --input=. --verbose=outputs
 ```
+Los reportes individuales de éxito o falla de los componentes se guardarán detallados en la carpeta `outputs/`.
